@@ -1,6 +1,6 @@
 {
   "name": "naksha-components-react",
-  "version": "5.0.13",
+  "version": "5.0.14-minzoom.0",
   "type": "module",
   "author": "harshzalavadiya",
   "main": "./dist/index.cjs",
