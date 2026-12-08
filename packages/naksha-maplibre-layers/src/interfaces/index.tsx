@@ -116,12 +116,19 @@ export interface GeoserverLayer {
   zoomToFit?: boolean;
   isAdded?: boolean;
   ats?;
+  minzoom?: number;
+  maxzoom?: number;
+  tileSize?: number;
   source: {
     type: LayerType;
     scheme?;
-    tiles?;
-    endpoint?;
+    tiles?: string[];
+    endpoint?: string;
     fetcher?;
+    minzoom?: number;
+    maxzoom?: number;
+    tileSize?: number;
+    bounds?: [number, number, number, number];
   } & GridLayerStyle;
   /** content of a popup pinned on click; replaces the info bar for this layer */
   onClick?: (event: LayerFeatureEvent) => JSX.Element;

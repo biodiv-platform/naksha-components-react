@@ -3,6 +3,7 @@ import { useMap } from "react-map-gl/maplibre";
 
 import useLayers from "../../hooks/use-layers";
 import { axGetGeoserverLayers } from "../../services/naksha";
+import { normalizeBBox, safeFitBounds } from "../../utils/naksha";
 import { LayersButton } from "../core";
 import SidebarTabs from "./tabs";
 
@@ -22,14 +23,20 @@ export default function Sidebar() {
       mp.selectedLayers
     );
 
-    const _newLayers = [...(mp.layers || []), ..._layers];
+    const _newLayers = [
+      ...(mp.layers || []).map((l) => ({
+        ...l,
+        bbox: normalizeBBox(l.bbox) || l.bbox,
+      })),
+      ..._layers,
+    ];
     layer.setAll(_newLayers);
 
     // if any layer is selected at first it will try to zoom to bounds
     if (layer.selectedIds.length) {
       const _layer = _newLayers.find((l) => l.id === layer.selectedIds[0]);
       _layer?.bbox &&
-        mapl?.fitBounds(_layer.bbox, { padding: 40, duration: 1000 });
+        safeFitBounds(mapl, _layer.bbox, { padding: 40, duration: 1000 });
     }
   }, [
     mp.nakshaEndpointToken,
@@ -53,7 +60,7 @@ export default function Sidebar() {
     if (mapl && layer.selectedIds.length && layer.all?.length) {
       const _layer = layer.all.find((l) => l.id === layer.selectedIds[0]);
       _layer?.bbox &&
-        mapl.fitBounds(_layer.bbox as any, { padding: 40, duration: 1000 });
+        safeFitBounds(mapl, _layer.bbox, { padding: 40, duration: 1000 });
     }
   }, [mapl]);
 

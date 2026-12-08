@@ -36,14 +36,32 @@ Code quality checks are done with `prettier`, `eslint`.
 ## 🔗🏠 Local Link
 
 ```
-cd packages/naksha-component-react
-pnpm link (or `npm link` if pnpm doesnt work)
+cd biodiv-ui/
+pnpm link <path-to-dir>/naksha-component-react/packages/naksha-component-react
 ```
 
-Then go to the project you want to link the package into(example: cca-ui):
+# Verify the link
 
 ```
-pnpm link naksha-component-react
+ls -l node_modules/naksha-component-react
+```
+
+The output should be a symlink pointing at the package folder
+
+# Unlinking
+
+To return to the registry version:
+
+```
+cd <app-dir>
+pnpm unlink <naksha-component-react>
+pnpm install --force
+```
+
+## Publish on npm
+
+```
+pnpm publish
 ```
 
 ## 🔖📦Beta Publish on NPM

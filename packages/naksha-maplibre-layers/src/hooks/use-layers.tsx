@@ -18,7 +18,7 @@ import {
   SELECTION_STYLE,
 } from "../static/constants";
 import { getFeatureBBox } from "../utils/grid";
-import { getLayerStyle } from "../utils/naksha";
+import { getLayerStyle, safeFitBounds } from "../utils/naksha";
 
 declare const confirm;
 
@@ -169,15 +169,18 @@ export const LayersProvider = ({ mp: _mp, children }: LayersProviderProps) => {
     async (layerIndex, styleIndex, focus) => {
       const layer = layers[layerIndex];
       if (!layer) return;
-      const layerData = await getLayerStyle(
-        layer,
-        styleIndex,
-        mp.nakshaApiEndpoint,
-        mp.geoserver
-      );
-      updateLayerById(layer.id, { data: layerData });
-      focus &&
-        mapl?.fitBounds(layer.bbox as any, { padding: 40, duration: 1000 });
+      try {
+        const layerData = await getLayerStyle(
+          layer,
+          styleIndex,
+          mp.nakshaApiEndpoint,
+          mp.geoserver
+        );
+        updateLayerById(layer.id, { data: layerData });
+      } catch (e) {
+        console.error("Failed to load layer style:", e);
+      }
+      focus && safeFitBounds(mapl, layer.bbox, { padding: 40, duration: 1000 });
     },
     [layers, mp.nakshaApiEndpoint, mp.geoserver, updateLayerById, mapl]
   );
@@ -245,14 +248,11 @@ export const LayersProvider = ({ mp: _mp, children }: LayersProviderProps) => {
   );
 
   const toggleLayer = useCallback(
-    async ({
-      layerId,
-      add,
-      styleIndex = 0,
-      focus = true,
-    }) => {
+    async ({ layerId, add, styleIndex = 0, focus = true }) => {
       if (!add) {
-        setSelectedLayerIds((prev) => prev.filter((_lyrId) => layerId !== _lyrId));
+        setSelectedLayerIds((prev) =>
+          prev.filter((_lyrId) => layerId !== _lyrId)
+        );
         return;
       }
 
@@ -260,7 +260,7 @@ export const LayersProvider = ({ mp: _mp, children }: LayersProviderProps) => {
       const targetLayer = layers[layerIndex];
       const sourceType = targetLayer?.source.type;
 
-      if (sourceType === "grid") {
+      if (sourceType === "grid" || sourceType === "raster") {
         setSelectedLayerIds((_slIds) => [
           layerId,
           ..._slIds.filter((lid) => lid !== layerId),
@@ -268,7 +268,7 @@ export const LayersProvider = ({ mp: _mp, children }: LayersProviderProps) => {
 
         if (focus && targetLayer?.bbox) {
           setTimeout(() => {
-            mapl?.fitBounds(targetLayer.bbox as any, {
+            safeFitBounds(mapl, targetLayer.bbox, {
               padding: 40,
               duration: 1000,
             });
@@ -323,7 +323,7 @@ export const LayersProvider = ({ mp: _mp, children }: LayersProviderProps) => {
     (layerId) => {
       const layer = layers.find((l) => l.id === layerId);
       if (layer?.bbox) {
-        mapl?.fitBounds(layer.bbox as any, { padding: 40, duration: 1000 });
+        safeFitBounds(mapl, layer.bbox, { padding: 40, duration: 1000 });
       }
     },
     [layers, mapl]
@@ -382,7 +382,14 @@ export const LayersProvider = ({ mp: _mp, children }: LayersProviderProps) => {
         console.error(e);
       }
     },
-    [clickedLngLat, mapl, selectionStyle, selectedLayerIds, selectedLayers, getBBoxFromLngLat]
+    [
+      clickedLngLat,
+      mapl,
+      selectionStyle,
+      selectedLayerIds,
+      selectedLayers,
+      getBBoxFromLngLat,
+    ]
   );
 
   const handleSelectStyle = useCallback(

@@ -24,18 +24,21 @@ export default function InfoBarPanel({ data: payload }) {
       (l) => l.id === (payload.sourceLayer || payload.source)
     );
 
-    if (currentLayer.layerType.toLowerCase() === "raster") {
+    if (!currentLayer) return;
+
+    if (currentLayer?.layerType?.toLowerCase() === "raster") {
+      const workspace = mp.geoserver?.workspace || "biodiv";
       const { data } = await axGexGetRasterInfoWithLonLat(
         mp.geoserver?.endpoint,
-        mp.geoserver?.workspace,
+        workspace,
         {
-          bbox: payload.bbox.toString(),
-          query_layers: `${mp.geoserver?.workspace}:${currentLayer.id}`,
-          layers: `${mp.geoserver?.workspace}:${currentLayer.id}`,
+          bbox: payload.bbox?.toString?.() || payload.bbox,
+          query_layers: `${workspace}:${currentLayer.id}`,
+          layers: `${workspace}:${currentLayer.id}`,
         }
       );
-      properties = data?.features[0]
-        ? Object.entries(data.features[0]?.properties).map(([v, k]) => [
+      properties = data?.features?.[0]?.properties
+        ? Object.entries(data.features[0].properties).map(([v, k]) => [
             k || "-",
           ])
         : [];
