@@ -172,6 +172,7 @@ export default function Map() {
         initialViewState={viewState}
         style={{ width: "100%", height: "100%" }}
         mapStyle={layer.mapStyle}
+        minZoom={mp.minZoom}
         maxZoom={layer.maxZoom}
         onClick={onMapClick}
         onMouseMove={handleOnMouseMove}

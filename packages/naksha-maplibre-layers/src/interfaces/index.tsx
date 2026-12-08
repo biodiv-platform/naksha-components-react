@@ -23,6 +23,8 @@ export interface ExtendedMarkerProps {
 
 export interface NakshaMaplibreLayersProps {
   defaultViewState?: Partial<ViewState>;
+  /** furthest the map can be zoomed out; MapLibre's default (0) when not set */
+  minZoom?: number;
   workerUrl?: string;
 
   loadToC?: boolean;
