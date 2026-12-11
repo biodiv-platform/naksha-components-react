@@ -64,6 +64,10 @@ export interface NakshaMaplibreLayersProps {
   lang?;
 
   markers?: ExtendedMarkerProps[];
+  clusterMarkers?: any;
+  hoverFunction?: any;
+
+  showLayerHoverPopup?: boolean;
 
   children?;
 }
@@ -137,4 +141,28 @@ export interface GeoserverLayer {
     summaryColumn?;
     [key: string]: any;
   };
+}
+
+export interface FeatureProperties {
+  id: string;
+  [key: string]: any;
+}
+
+export interface GeoJSONFeature {
+  type: "Feature";
+  properties: { id: string };
+  geometry: {
+    type: "Point";
+    coordinates: [number, number];
+  };
+}
+
+export interface GeoJSON {
+  type: "FeatureCollection";
+  features: GeoJSONFeature[];
+}
+
+export interface HoveredMarker {
+  lngLat: [number, number];
+  properties: FeatureProperties;
 }

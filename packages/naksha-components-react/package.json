@@ -1,6 +1,6 @@
 {
   "name": "naksha-components-react",
-  "version": "5.0.14",
+  "version": "5.0.15-beta.1",
   "type": "module",
   "author": "harshzalavadiya",
   "main": "./dist/index.cjs",

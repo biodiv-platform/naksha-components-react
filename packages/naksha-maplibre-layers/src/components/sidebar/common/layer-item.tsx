@@ -79,7 +79,8 @@ export default function LayerItem({
     [mp.canLayerShare, item.id, item.title]
   );
 
-  const onToggleLayer = async () => {
+  const onToggleLayer = async (event?) => {
+    event?.stopPropagation?.();
     setIsLoading(true);
     setIsInfoBarOpen(true);
     layer.setSelectedFeatures([]);

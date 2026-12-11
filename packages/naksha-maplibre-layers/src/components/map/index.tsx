@@ -1,7 +1,8 @@
 import { defaultViewState } from "@biodiv-platform/naksha-commons";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import MapGL, {
   FullscreenControl,
+  MapRef,
   NavigationControl,
   Popup,
   ScaleControl,
@@ -10,10 +11,13 @@ import { config } from "maplibre-gl";
 import { tw } from "twind";
 
 import useLayers from "../../hooks/use-layers";
+import { HoveredMarker } from "../../interfaces";
+import { CLUSTER_LAYERS } from "../../static/constants";
 import { getFeatureBBox } from "../../utils/grid";
 import InfoBar from "../infobar";
 import Sidebar from "../sidebar";
 import { initMaplibreWorker } from "../../utils/setup-maplibre";
+import Cluster from "./cluster";
 import { MapLayer } from "./layers";
 import MarkersList from "./markers-list";
 import HoverPopup from "./popup";
@@ -26,7 +30,36 @@ const ATTRIBUTION_VISIBLE_MS = 5000;
 const Pop: any = Popup;
 
 export default function Map() {
-  const { mp, layer, hover, query } = useLayers();
+  const mapRef = useRef<MapRef | null>(null);
+  const {
+    mp,
+    layer,
+    hover,
+    query,
+    markerDetails,
+    setMarkerDetails,
+    showLayerHoverPopup,
+  } = useLayers();
+
+  const hasClusterMarkers = Boolean(mp.clusterMarkers?.features);
+  const [hoveredMarker, setHoveredMarker] = useState<HoveredMarker | null>(
+    null
+  );
+  const [hoveredMarkerData, setHoveredMarkerData] = useState<
+    Record<string, any>
+  >({});
+  const hoveredMarkerDataRef = useRef<Record<string, any>>({});
+  useEffect(() => {
+    hoveredMarkerDataRef.current = hoveredMarkerData;
+  }, [hoveredMarkerData]);
+
+  const interactiveLayerIds = useMemo(
+    () =>
+      hasClusterMarkers
+        ? [CLUSTER_LAYERS.CLUSTERS, CLUSTER_LAYERS.UNCLUSTERED_POINTS]
+        : undefined,
+    [hasClusterMarkers]
+  );
 
   const [workerUrl, setWorkerUrl] = useState<string | undefined>(
     mp.workerUrl ||
@@ -50,42 +83,127 @@ export default function Map() {
   useEffect(() => setClickPopup(undefined), [layer.selectedIds.join(",")]);
 
   const onMapClick = React.useCallback(
-    (e) => {
+    async (e) => {
+      const { features, lngLat } = e;
       const topLayer = layer.selectedLayers[0];
 
       if (!topLayer?.onClick) {
-        query.setClickedLngLat(e.lngLat);
-        return;
+        query.setClickedLngLat(lngLat);
+      } else {
+        const feature = e.target.queryRenderedFeatures(e.point, {
+          layers: [topLayer.id],
+        })[0];
+        setClickPopup(
+          feature && {
+            lngLat,
+            content: topLayer.onClick({
+              bbox: getFeatureBBox(feature),
+              feature,
+              layerId: topLayer.id,
+            }),
+          }
+        );
       }
 
-      const feature = e.target.queryRenderedFeatures(e.point, {
-        layers: [topLayer.id],
-      })[0];
-      setClickPopup(
-        feature && {
-          lngLat: e.lngLat,
-          content: topLayer.onClick({
-            bbox: getFeatureBBox(feature),
-            feature,
-            layerId: topLayer.id,
-          }),
+      if (!hasClusterMarkers) return;
+
+      if (features && features.length) {
+        const feature = features[0];
+        if (feature.layer.id === CLUSTER_LAYERS.CLUSTERS) {
+          const clusterId = feature.properties.cluster_id;
+          const mapSource = mapRef.current?.getSource("points") as any;
+
+          if (mapSource?.getClusterExpansionZoom) {
+            try {
+              const zoom = await mapSource.getClusterExpansionZoom(clusterId);
+              mapRef.current?.easeTo({
+                center: lngLat,
+                zoom,
+                duration: 500,
+              });
+            } catch (err) {}
+          }
+          setMarkerDetails({ values: [], titlesValues: [] });
+        } else if (feature.layer.id === CLUSTER_LAYERS.UNCLUSTERED_POINTS) {
+          try {
+            const data = await mp.hoverFunction?.(feature.properties.id);
+            setMarkerDetails(data || { values: [], titlesValues: [] });
+          } catch (error) {
+            console.error("Error fetching marker details:", error);
+            setMarkerDetails({ values: [], titlesValues: [] });
+          }
+        } else {
+          setMarkerDetails({ values: [], titlesValues: [] });
         }
-      );
+      } else {
+        setMarkerDetails({ values: [], titlesValues: [] });
+      }
     },
-    [layer.selectedLayers, query]
+    [
+      layer.selectedLayers,
+      query,
+      hasClusterMarkers,
+      mp.hoverFunction,
+      setMarkerDetails,
+    ]
   );
 
   const rafRef = React.useRef<number | null>(null);
 
   const handleOnMouseMove = React.useCallback(
     (event) => {
+      if (hasClusterMarkers) {
+        const { features } = event;
+        const canvas = mapRef.current?.getCanvas() as
+          | HTMLCanvasElement
+          | undefined;
+        if (features && features.length) {
+          const feature = features[0];
+          if (feature.layer.id === CLUSTER_LAYERS.UNCLUSTERED_POINTS) {
+            if (canvas) canvas.style.cursor = "pointer";
+            const featureId = feature.properties?.id;
+            setHoveredMarker({
+              lngLat: feature.geometry.coordinates as [number, number],
+              properties: feature.properties,
+            });
+            if (
+              featureId &&
+              mp.hoverFunction &&
+              !hoveredMarkerDataRef.current[featureId]
+            ) {
+              Promise.resolve(mp.hoverFunction(featureId))
+                .then((data) => {
+                  if (data) {
+                    setHoveredMarkerData((prevData) => ({
+                      ...prevData,
+                      [featureId]: data,
+                    }));
+                  }
+                })
+                .catch((err) => {
+                  console.error("Error fetching hovered marker data:", err);
+                });
+            }
+          } else if (feature.layer.id === CLUSTER_LAYERS.CLUSTERS) {
+            if (canvas) canvas.style.cursor = "pointer";
+            setHoveredMarker(null);
+          } else {
+            if (canvas) canvas.style.cursor = "default";
+            setHoveredMarker(null);
+          }
+        } else {
+          if (canvas) canvas.style.cursor = "default";
+          setHoveredMarker(null);
+        }
+      }
+
       if (rafRef.current) return;
       rafRef.current = requestAnimationFrame(() => {
         rafRef.current = null;
         hover.onHover(event);
       });
     },
-    [hover]
+    [hasClusterMarkers, hover, mp.hoverFunction]
   );
 
   useEffect(() => {
@@ -164,9 +282,12 @@ export default function Map() {
   return (
     <div className={tw`h-full w-full relative bg-gray-100`}>
       {mp.loadToC && <Sidebar />}
-      {layer.selectedFeatures?.length > 0 && <InfoBar />}
+      {(markerDetails?.id ||
+        markerDetails?.values?.length > 0 ||
+        layer?.selectedFeatures?.length > 0) && <InfoBar />}
       <MapGL
         id="mapl"
+        ref={mapRef}
         workerUrl={workerUrl}
         cursor="default"
         initialViewState={viewState}
@@ -176,6 +297,7 @@ export default function Map() {
         maxZoom={layer.maxZoom}
         onClick={onMapClick}
         onMouseMove={handleOnMouseMove}
+        interactiveLayerIds={interactiveLayerIds}
         attributionControl={
           mp.collapseAttribution ? { compact: true } : undefined
         }
@@ -196,6 +318,13 @@ export default function Map() {
           <FullscreenControl position="bottom-right" />
         )}
         <MarkersList />
+        {hasClusterMarkers && (
+          <Cluster
+            mapRef={mapRef}
+            hoveredMarker={hoveredMarker}
+            hoveredMarkerData={hoveredMarkerData}
+          />
+        )}
         {layer.selectedLayers.map((_l, index) => {
           const beforeId = index > 0 ? layer.selectedIds[index - 1] : undefined;
 
@@ -213,7 +342,7 @@ export default function Map() {
             {clickPopup.content}
           </Pop>
         ) : (
-          <HoverPopup key="popup" />
+          showLayerHoverPopup && <HoverPopup key="popup" />
         )}
       </MapGL>
     </div>

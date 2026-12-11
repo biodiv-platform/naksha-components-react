@@ -69,6 +69,9 @@ interface LayersContextProps {
     onHover;
     features;
   };
+  markerDetails;
+  setMarkerDetails;
+  showLayerHoverPopup: boolean;
 }
 
 interface LayersProviderProps {
@@ -101,7 +104,7 @@ export const LayersProvider = ({ mp: _mp, children }: LayersProviderProps) => {
     (styles[mp?.mapStyle || 0] as any)?.maxZoom
   );
   const [selectionStyle, setSelectionStyle] = useState<string>(
-    SELECTION_STYLE.TOP
+    SELECTION_STYLE.ALL
   );
   const [gridLegends, setGridLegends] = useState({});
   const [isInfoBarOpen, setIsInfoBarOpen] = useState(true);
@@ -122,6 +125,13 @@ export const LayersProvider = ({ mp: _mp, children }: LayersProviderProps) => {
   }, [mp.selectedLayers]);
 
   const [hoverFeatures, setHoverFeatures] = useState<any>();
+
+  const [markerDetails, setMarkerDetails] = useState<any>({
+    values: [],
+    titlesValues: [],
+  });
+
+  const showLayerHoverPopup = mp.showLayerHoverPopup ?? true;
 
   const [selectedFeatures, setSelectedFeatures] = useState<any>();
   const selectedFeaturesId = useMemo(() => {
@@ -488,8 +498,20 @@ export const LayersProvider = ({ mp: _mp, children }: LayersProviderProps) => {
       isInfoBarOpen,
       setIsInfoBarOpen,
       hover: hoverContext,
+      markerDetails,
+      setMarkerDetails,
+      showLayerHoverPopup,
     }),
-    [mp, updateMP, layerContext, queryContext, isInfoBarOpen, hoverContext]
+    [
+      mp,
+      updateMP,
+      layerContext,
+      queryContext,
+      isInfoBarOpen,
+      hoverContext,
+      markerDetails,
+      showLayerHoverPopup,
+    ]
   );
 
   return (

@@ -3,7 +3,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { NakshaMaplibreLayers } from "@biodiv-platform/naksha-maplibre-layers";
 
 import axios from "axios";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { tw } from "twind";
 
 const Popup = (props) => {
@@ -75,7 +75,45 @@ const onObservationGridHover = ({ feature }) => (
   <div>{feature?.properties?.count} Observations</div>
 );
 
+const CCA_API_ENDPOINT = "http://localhost:8010/proxy/cca-api/api";
+
+const toGeoJSON = (points: Array<{ id: string | number; lat: number; lng: number }>) => ({
+  type: "FeatureCollection",
+  features: points.map((point) => ({
+    type: "Feature",
+    properties: { id: point.id },
+    geometry: {
+      type: "Point",
+      coordinates: [point.lng, point.lat],
+    },
+  })),
+});
+
+const fetchMarkerInfo = async (markerId: string | number) => {
+  const { data } = await axios.get(
+    `${CCA_API_ENDPOINT}/v1/data/summary/${markerId}`
+  );
+  return data;
+};
+
 export default function NakshaMaplibreListPage() {
+  const [clusterMarkers, setClusterMarkers] = useState<any>();
+
+  useEffect(() => {
+    axios
+      .get(`${CCA_API_ENDPOINT}/v1/data/search/map`, {
+        params: { language: "en", offset: 0, limit: 10 },
+      })
+      .then(({ data }) => {
+        if (Array.isArray(data) && data.length > 0) {
+          setClusterMarkers(toGeoJSON(data));
+        }
+      })
+      .catch((err) => {
+        console.error("Failed to fetch CCA map points:", err);
+      });
+  }, []);
+
   return (
     <div className={tw`h-[100vh] w-[100vw]`}>
       <NakshaMaplibreLayers
@@ -83,6 +121,8 @@ export default function NakshaMaplibreListPage() {
         loadToC={true}
         showToC={true}
         managePublishing={true}
+        clusterMarkers={clusterMarkers}
+        hoverFunction={fetchMarkerInfo}
         nakshaApiEndpoint="http://localhost:8010/proxy/nakshaIntegrator-api/api"
         // nakshaEndpointToken={process.env.NEXT_PUBLIC_NAKSHA_TOKEN}
         geoserver={{
@@ -93,14 +133,14 @@ export default function NakshaMaplibreListPage() {
         mapStyles={mapStyles}
         onLayerDownload={console.log}
         canLayerShare={true}
-        selectedLayers={["global-observations"]}
-        markers={[
-          {
-            latitude: 16.7289,
-            longitude: 78.0122,
-            colorHex: "07BEF1",
-          },
-        ]}
+        // selectedLayers={["global-observations"]}
+        // markers={[
+        //   {
+        //     latitude: 16.7289,
+        //     longitude: 78.0122,
+        //     colorHex: "07BEF1",
+        //   },
+        // ]}
         layers={[
           {
             id: "global-observations",
