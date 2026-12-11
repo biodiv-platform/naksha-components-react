@@ -71,14 +71,27 @@ const ClusterLayer = ({ mapRef }) => {
 
     const img = new Image(28, 38);
     img.onload = () => {
-      if (!map.hasImage("location")) {
-        map.addImage("location", img);
+      if (map.hasImage("location")) return;
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = 28;
+        canvas.height = 38;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, 28, 38);
+          map.addImage("location", ctx.getImageData(0, 0, 28, 38));
+        } else {
+          map.addImage("location", img);
+        }
+        map.triggerRepaint?.();
+      } catch (err) {
+        console.error("Failed to register cluster marker icon:", err);
       }
     };
     img.src = DEFAULT_CLUSTER_MARKER_ICON;
   }, [map]);
 
-  // Load the custom marker icon once and re-add if a style change clears sprites
+  // Load the custom marker icon once and re-add if a style load/change clears sprites
   useEffect(() => {
     if (!map) return;
 
@@ -90,8 +103,12 @@ const ClusterLayer = ({ mapRef }) => {
       }
     };
 
+    map.on("load", ensureLocationImage);
+    map.on("styledata", ensureLocationImage);
     map.on("styleimagemissing", handleStyleImageMissing);
     return () => {
+      map.off("load", ensureLocationImage);
+      map.off("styledata", ensureLocationImage);
       map.off("styleimagemissing", handleStyleImageMissing);
     };
   }, [map, ensureLocationImage]);
@@ -163,7 +180,8 @@ const ClusterLayer = ({ mapRef }) => {
           filter={["!", ["has", "point_count"]]}
           layout={{
             "icon-image": "location",
-            "icon-size": 0.8,
+            "icon-size": 0.85,
+            "icon-anchor": "bottom",
             "icon-allow-overlap": true,
           }}
         />
@@ -172,6 +190,7 @@ const ClusterLayer = ({ mapRef }) => {
         <Marker1
           longitude={selectedMarkerCoordinates[0]}
           latitude={selectedMarkerCoordinates[1]}
+          anchor="bottom"
           style={{ cursor: "pointer" }}
         >
           <div className="bounce-animation">

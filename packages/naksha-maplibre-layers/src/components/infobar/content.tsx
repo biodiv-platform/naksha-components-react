@@ -27,6 +27,11 @@ export default function InfoBarContent({ onClose }) {
   const [groupName, setGroupName] = useState<string | null>(null);
 
   const values = markerDetails?.values || [];
+  const hasSelectedFeatures = Boolean(selectedFeatures?.flat?.(1)?.length);
+  const headerTitle =
+    markerDetails?.values?.length > 0 && !hasSelectedFeatures
+      ? markerDetails?.titlesValues?.[0]?.value || "Details"
+      : t("infobar");
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -43,9 +48,9 @@ export default function InfoBarContent({ onClose }) {
     >
       <div className="flex w-full">
         <div
-          className={tw`h-12 px-4 flex items-center gap-3 flex-grow bg-gray-200`}
+          className={tw`h-12 px-4 flex items-center gap-3 flex-grow bg-gray-200 truncate`}
         >
-          <CrossHairIcon /> {t("infobar")}
+          <CrossHairIcon /> <span className={tw`truncate`}>{headerTitle}</span>
         </div>
         <CloseButton onClick={onClose} />
       </div>

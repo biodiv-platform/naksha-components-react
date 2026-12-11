@@ -85,6 +85,47 @@ export default function Map() {
   const onMapClick = React.useCallback(
     async (e) => {
       const { features, lngLat } = e;
+
+      if (hasClusterMarkers && features && features.length) {
+        const feature = features[0];
+        if (feature.layer.id === CLUSTER_LAYERS.CLUSTERS) {
+          const clusterId = feature.properties.cluster_id;
+          const mapSource = mapRef.current?.getSource("points") as any;
+
+          if (mapSource?.getClusterExpansionZoom) {
+            try {
+              const zoom = await mapSource.getClusterExpansionZoom(clusterId);
+              mapRef.current?.easeTo({
+                center: lngLat,
+                zoom,
+                duration: 500,
+              });
+            } catch (err) {}
+          }
+          query.setClickedLngLat(undefined);
+          layer.setSelectedFeatures([]);
+          setMarkerDetails({ values: [], titlesValues: [] });
+          return;
+        }
+
+        if (feature.layer.id === CLUSTER_LAYERS.UNCLUSTERED_POINTS) {
+          query.setClickedLngLat(undefined);
+          layer.setSelectedFeatures([]);
+          try {
+            const data = await mp.hoverFunction?.(feature.properties.id);
+            setMarkerDetails(
+              data
+                ? { id: feature.properties.id, ...data }
+                : { values: [], titlesValues: [] }
+            );
+          } catch (error) {
+            console.error("Error fetching marker details:", error);
+            setMarkerDetails({ values: [], titlesValues: [] });
+          }
+          return;
+        }
+      }
+
       const topLayer = layer.selectedLayers[0];
 
       if (!topLayer?.onClick) {
@@ -105,42 +146,12 @@ export default function Map() {
         );
       }
 
-      if (!hasClusterMarkers) return;
-
-      if (features && features.length) {
-        const feature = features[0];
-        if (feature.layer.id === CLUSTER_LAYERS.CLUSTERS) {
-          const clusterId = feature.properties.cluster_id;
-          const mapSource = mapRef.current?.getSource("points") as any;
-
-          if (mapSource?.getClusterExpansionZoom) {
-            try {
-              const zoom = await mapSource.getClusterExpansionZoom(clusterId);
-              mapRef.current?.easeTo({
-                center: lngLat,
-                zoom,
-                duration: 500,
-              });
-            } catch (err) {}
-          }
-          setMarkerDetails({ values: [], titlesValues: [] });
-        } else if (feature.layer.id === CLUSTER_LAYERS.UNCLUSTERED_POINTS) {
-          try {
-            const data = await mp.hoverFunction?.(feature.properties.id);
-            setMarkerDetails(data || { values: [], titlesValues: [] });
-          } catch (error) {
-            console.error("Error fetching marker details:", error);
-            setMarkerDetails({ values: [], titlesValues: [] });
-          }
-        } else {
-          setMarkerDetails({ values: [], titlesValues: [] });
-        }
-      } else {
+      if (hasClusterMarkers) {
         setMarkerDetails({ values: [], titlesValues: [] });
       }
     },
     [
-      layer.selectedLayers,
+      layer,
       query,
       hasClusterMarkers,
       mp.hoverFunction,

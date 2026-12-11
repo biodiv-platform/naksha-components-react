@@ -32,7 +32,7 @@ export const CloseButton = (props?) => (
 
 export const LayersButton = (props?) => (
   <button
-    className={tw`absolute top-4  rounded-r-md z-10 h-10 w-24 bg-white cursor-pointer hover:bg-gray-100 text-black-100 text-md flex items-center justify-left pl-2`}
+    className={tw`absolute top-4 left-0 rounded-r-md z-10 h-10 w-24 bg-white shadow-md cursor-pointer hover:bg-gray-100 text-gray-800 text-md flex items-center justify-left pl-2`}
     {...props}
   >
     <div className={tw`mr-2`}>
